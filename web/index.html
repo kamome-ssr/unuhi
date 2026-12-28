@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src file: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Unuhi</title>
+    <link rel="stylesheet" href="app.css" />
+    <script src="../dist/ui.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <button id="brand" title="ホームに戻る"><img src="../assets/logo.svg" alt="Unuhi" /></button>
+      <div id="crumb" hidden>
+        <i data-lucide="chevron-right"></i><strong id="filename"></strong><small id="saved">保存済み</small>
+      </div>
+      <span class="fill"></span>
+      <button id="batchChip" title="一覧に戻って進み具合を見る" hidden></button>
+      <div id="homeHead"><i data-lucide="shield-check"></i>Mac内で処理</div>
+      <div id="editHead" hidden>
+        <button id="undo" title="取り消す（⌘Z）" class="icon"><i data-lucide="undo-2"></i></button>
+        <button id="redo" title="やり直す（⇧⌘Z）" class="icon"><i data-lucide="redo-2"></i></button>
+        <button id="files" title="字幕の読み込み・編集データの保存">
+          <i data-lucide="folder-open"></i>ファイル
+        </button>
+      </div>
+      <button id="updateChip"></button>
+      <button id="settings" class="icon" title="設定"><i data-lucide="settings"></i></button>
+      <button id="help" class="icon" title="使い方"><i data-lucide="circle-help"></i></button>
+      <button class="primary" id="export" hidden><i data-lucide="upload"></i>書き出す</button>
+    </header>
+    <main id="home">
+      <div class="inner" id="hero" hidden>
+        <h1>英語の動画に、日本語字幕を。</h1>
+        <p>文字起こしと翻訳を自動で。仕上げに字幕の文や位置を調整できます。</p>
+        <section id="dropzone" tabindex="0" role="button" aria-label="動画を選択またはドロップ">
+          <div id="wave" aria-hidden="true">
+            <svg viewBox="0 0 880 210" id="signal" preserveAspectRatio="none"></svg>
+            <div class="markVideo"><i data-lucide="video"></i></div>
+          </div>
+          <h2>ここに動画やフォルダをドロップ</h2>
+          <div class="primary pseudo"><i data-lucide="folder-open"></i>動画を選択</div>
+          <small>MP4 ・ MOV ・ M4V ・ WebM ・ MKV　／　複数まとめて追加できます</small>
+        </section>
+        <div class="below">
+          <div id="history">
+            <h3>たくさんの動画があるとき</h3>
+            <p>
+              動画の入ったフォルダをドロップすると、中の動画を一覧に追加します。字幕の作成と書き出しをまとめて行えます。
+            </p>
+          </div>
+          <div id="example">
+            <h3>まずは試してみる</h3>
+            <button id="demo">
+              <div class="thumb"><img src="../assets/moon.jpg" alt="" /><span>0:20</span></div>
+              <span><b>月の満ち欠け</b><small>字幕編集のサンプル・無音</small></span
+              ><i data-lucide="chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="library" hidden>
+        <div class="libHead">
+          <h2>動画 <small id="libCount"></small></h2>
+          <span class="fill"></span>
+          <small id="libHint">動画やフォルダをドロップして追加できます</small>
+          <button id="addMovies" class="secondary"><i data-lucide="plus"></i>動画を追加</button>
+        </div>
+        <div class="libTools">
+          <div class="search">
+            <i data-lucide="search"></i
+            ><input type="search" id="libQuery" placeholder="名前・フォルダで検索" />
+          </div>
+          <div class="switch" id="libTabs"></div>
+        </div>
+        <div class="libCols">
+          <label><input type="checkbox" id="pickAll" aria-label="表示中の動画をすべて選択" /></label
+          ><span>名前</span><span>長さ</span><span>状態</span>
+        </div>
+        <div id="rows"></div>
+        <div id="libBar"></div>
+      </div>
+    </main>
+    <main id="editor" hidden>
+      <div id="left">
+        <section id="player">
+          <div id="stage">
+            <div id="frame">
+              <video id="video" preload="auto" playsinline disablepictureinpicture></video>
+              <div id="caption" hidden title="ドラッグで位置を調整"></div>
+            </div>
+            <div id="unplayable" hidden>
+              <p>この動画はそのまま再生できません。</p>
+              <button id="proxy" class="primary">プレビューを作成</button
+              ><small>元動画は変更されません。</small>
+            </div>
+          </div>
+          <div id="seekBar">
+            <canvas id="marks"></canvas><i id="playhead"></i
+            ><input id="seek" type="range" min="0" max="100" step="1" value="0" aria-label="再生位置" />
+          </div>
+          <div class="controls">
+            <span id="times"><b id="now">00:00:00</b> / <span id="length"></span></span>
+            <div class="transport">
+              <button id="prev" title="前の字幕"><i data-lucide="skip-back"></i></button>
+              <button id="play" title="再生・停止（Space）"><i data-lucide="play"></i></button>
+              <button id="next" title="次の字幕"><i data-lucide="skip-forward"></i></button>
+            </div>
+            <div>
+              <select id="speed" title="再生速度">
+                <option>0.5×</option>
+                <option>0.75×</option>
+                <option selected>1×</option>
+                <option>1.25×</option>
+                <option>1.5×</option>
+                <option>2×</option>
+              </select>
+              <button id="volume" title="消音"><i data-lucide="volume-2"></i></button>
+              <button id="expand" title="プレビューを全画面表示"><i data-lucide="maximize"></i></button>
+            </div>
+          </div>
+        </section>
+        <section id="editCard" class="panel">
+          <div id="waiting">
+            <i data-lucide="captions"></i>
+            <div>
+              <strong>字幕を動画に合わせて編集</strong>
+              <p>字幕を作成すると、ここで原文と日本語を見比べられます。</p>
+            </div>
+          </div>
+          <div id="inputArea" hidden>
+            <div class="editTools">
+              <strong id="num"></strong>
+              <input id="start" class="time" title="開始時刻" aria-label="開始時刻" spellcheck="false" />
+              <span>〜</span
+              ><input id="end" class="time" title="終了時刻" aria-label="終了時刻" spellcheck="false" />
+              <button class="icon" id="loop" title="選択した区間を繰り返し再生">
+                <i data-lucide="repeat-1"></i>
+              </button>
+              <span class="fill"></span>
+              <button id="split" title="再生位置で字幕を分割。日本語はカーソル位置を優先">
+                <i data-lucide="scissors"></i>分割
+              </button>
+              <button id="merge" title="次の字幕と結合"><i data-lucide="combine"></i>結合</button>
+              <button id="remove" class="icon" title="字幕を削除"><i data-lucide="trash-2"></i></button>
+            </div>
+            <div class="editLine en">
+              <label for="english">英語</label
+              ><textarea
+                id="english"
+                maxlength="4000"
+                placeholder="原文を入力（任意）"
+                spellcheck="false"
+                rows="2"
+              ></textarea
+              ><button id="retrans" title="英語からこの字幕だけを翻訳">
+                <i data-lucide="languages"></i>再翻訳
+              </button>
+            </div>
+            <div class="editLine ja">
+              <label for="japanese">日本語</label
+              ><textarea id="japanese" maxlength="4000" placeholder="日本語の字幕を入力" rows="3"></textarea>
+            </div>
+            <div class="editBottom">
+              <span id="lineInfo"></span><span class="fill"></span
+              ><button id="position"><i data-lucide="move"></i>位置を調整</button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section id="side" class="panel">
+        <div id="generate" hidden>
+          <div class="feature"><i data-lucide="languages"></i></div>
+          <h2 id="startTitle">日本語字幕を作成</h2>
+          <div class="steps">
+            英語の音声 <i data-lucide="arrow-right"></i> 文字起こし <i data-lucide="arrow-right"></i> 日本語
+          </div>
+          <p id="resumeTip" hidden></p>
+          <div id="asr" hidden>
+            <small>文字起こし</small>
+            <div class="switch">
+              <button data-asr="small">標準</button><button data-asr="turbo">高精度</button>
+            </div>
+            <small id="asrInfo"></small>
+          </div>
+          <button id="startJob" class="primary"><i data-lucide="sparkles"></i>字幕を自動作成</button>
+          <small id="download"></small>
+          <button id="hearOnly" title="英語の字幕だけを作ります。翻訳モデルは使いません。">
+            文字起こしだけ行う
+          </button>
+          <button id="manual">手動で字幕を追加</button>
+          <button id="importSrt">SRT・編集データを読み込む</button>
+        </div>
+        <div id="work" hidden>
+          <div class="tabs">
+            <button id="listTab" class="active">
+              <i data-lucide="captions"></i>字幕一覧 <small id="count"></small></button
+            ><button id="styleTab"><i data-lucide="sliders-horizontal"></i>スタイル</button>
+          </div>
+          <div id="listPane">
+            <div class="filters">
+              <div class="search">
+                <i data-lucide="search"></i
+                ><input type="search" id="query" placeholder="英語・日本語を検索" />
+              </div>
+              <button id="check" title="未入力・長い字幕・単語帳の訳語が使われていない字幕を表示">
+                <i data-lucide="circle-alert"></i>要確認 <b id="issues"></b>
+              </button>
+            </div>
+            <div id="list"></div>
+            <div class="sideFoot">
+              <button id="insert"><i data-lucide="plus"></i>字幕を追加</button
+              ><button id="fillEmpty"><i data-lucide="languages"></i>空欄を翻訳</button>
+            </div>
+          </div>
+          <div id="stylePane" hidden>
+            <h3>字幕の位置</h3>
+            <div class="switch">
+              <button id="single" class="active">この字幕</button><button id="all">全体</button>
+            </div>
+            <p id="scopeInfo"></p>
+            <div class="presets">
+              <button data-y="14"><i data-lucide="align-vertical-justify-start"></i>上</button
+              ><button data-y="50"><i data-lucide="align-vertical-justify-center"></i>中央</button
+              ><button data-y="85"><i data-lucide="align-vertical-justify-end"></i>下</button>
+            </div>
+            <div class="slider">
+              <label for="posX">左右</label
+              ><input type="range" id="posX" min="0" max="100" step="0.5" /><output id="valueX"></output>
+            </div>
+            <div class="slider">
+              <label for="posY">上下</label
+              ><input type="range" id="posY" min="0" max="100" step="0.5" /><output id="valueY"></output>
+            </div>
+            <button class="link" id="resetPos">全体の位置に戻す</button>
+            <hr />
+            <h3>全体の文字スタイル</h3>
+            <div class="looks">
+              <button data-look="white"><span>あ</span>白・黒フチ</button
+              ><button data-look="yellow"><span>あ</span>黄・黒フチ</button
+              ><button data-look="box"><span>あ</span>黒い帯</button>
+            </div>
+            <div class="slider">
+              <label for="size">サイズ</label
+              ><input type="range" id="size" min="2.5" max="9" step="0.1" /><output id="sizeValue"></output>
+            </div>
+            <p>動画の高さに対する比率です。長い字幕は自動で折り返し、画面内に収めます。</p>
+            <button class="link" id="clearStyle">文字スタイルを初期設定に戻す</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="modal"><div id="content"></div></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

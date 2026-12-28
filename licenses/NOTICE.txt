@@ -1,0 +1,35 @@
+Unuhi 1.0 — Third-party notices
+
+Unuhi itself is released under the MIT License. Its name and logo are not covered.
+https://github.com/kamome-ssr/unuhi
+
+The desktop app uses Electron (MIT), Lucide (ISC/MIT), and BIZ UDGothic Bold (SIL OFL).
+The license texts are included in this folder or alongside the app.
+https://github.com/electron/electron
+https://lucide.dev
+https://github.com/google/fonts/tree/main/ofl/bizudgothic
+
+The independent command-line tools included in the Mac application are
+FFmpeg and ffprobe 9.1 (LGPL-3.0-or-later), whisper.cpp b5907 (MIT),
+and llama.cpp b12892 (MIT). See the notices, build recipe and licenses
+in this directory in the packaged app. FFmpeg is built without GPL or
+non-free components. It uses Apple VideoToolbox for H.264 encoding.
+Portions of this software are copyright © The FreeType Project
+(www.freetype.org). All rights reserved.
+https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+https://github.com/ggml-org/whisper.cpp
+https://github.com/ggml-org/llama.cpp
+
+Models are downloaded on demand and are not bundled. Their respective
+terms and model cards are available from the following sources.
+https://huggingface.co/ggerganov/whisper.cpp
+https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+https://huggingface.co/Qwen/Qwen3.5-2B
+
+Video excerpt and thumbnail
+NASA's Scientific Visualization Studio. Moon Phase and Libration, 2025.
+Visualization by Ernie Wright (USRA). The original plain video has been
+excerpted from 00:05 to 00:25, resized for the thumbnail and re-encoded.
+The English and Japanese sample captions were written for this application.
+https://svs.gsfc.nasa.gov/5415/
+No sponsorship or endorsement is implied.
