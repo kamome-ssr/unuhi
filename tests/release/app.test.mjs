@@ -6,7 +6,21 @@ import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { FuseV1Options, getCurrentFuseWire } from '@electron/fuses'
 import plist from 'plist'
-import { app, attempt, bare, clone, drop, files, follows, infoOf, ruleOf, run, sha, start, temp } from './kit.mjs'
+import {
+  app,
+  attempt,
+  bare,
+  clone,
+  drop,
+  files,
+  follows,
+  infoOf,
+  ruleOf,
+  run,
+  sha,
+  start,
+  temp,
+} from './kit.mjs'
 
 const dir = temp('app'),
   inside = join(app, 'Contents/Resources/app'),
@@ -84,7 +98,12 @@ test('同梱のプログラムが、公式のソースと公式の配布物か�
 
 test('FFmpeg は通信とプレイリストに対応しない', () => {
   const list = (what) => attempt(join(engines, 'ffmpeg'), ['-hide_banner', '-' + what]).text
-  assert.deepEqual(list('protocols').match(/^ {2}\w+$/gm).map((s) => s.trim()), ['file', 'pipe', 'file', 'pipe'])
+  assert.deepEqual(
+    list('protocols')
+      .match(/^ {2}\w+$/gm)
+      .map((s) => s.trim()),
+    ['file', 'pipe', 'file', 'pipe'],
+  )
   assert.doesNotMatch(list('demuxers'), /^ D +(concat|hls|dash|imf|image2|sdp|rtsp|rtp) /m)
   assert.match(list('buildconf'), /--disable-gpl[\s\S]*--disable-nonfree[\s\S]*--disable-network/)
 })
@@ -110,7 +129,10 @@ test('画面から、通信・別の窓・範囲外のファイルに届かな�
     assert.equal(await page("String(window.open('https://example.com'))"), 'null')
     assert.equal(await page('typeof require + typeof process'), 'undefinedundefined')
     const inline = "const s = document.createElement('script'); s.textContent = 'window.hit = 1'"
-    assert.equal(await page(`(() => { ${inline}; document.body.append(s); return typeof hit })()`), 'undefined')
+    assert.equal(
+      await page(`(() => { ${inline}; document.body.append(s); return typeof hit })()`),
+      'undefined',
+    )
   } finally {
     await quit()
   }

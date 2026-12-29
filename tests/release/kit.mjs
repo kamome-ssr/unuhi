@@ -54,7 +54,8 @@ function code(b) {
       if (start === 0 && size) {
         for (let n = 0, s = at + 72; n < b.readUInt32LE(at + 64); n++, s += 80) {
           const from = b.readUInt32LE(s + 48)
-          if (from) h.update(b.subarray(s, s + 16)).update(b.subarray(from, from + Number(b.readBigUInt64LE(s + 40))))
+          if (from)
+            h.update(b.subarray(s, s + 16)).update(b.subarray(from, from + Number(b.readBigUInt64LE(s + 40))))
         }
       }
     }
@@ -82,7 +83,10 @@ export async function start(bundle, data) {
     let url
     for (let i = 0; i < 100 && !url; i++) {
       await sleep(200)
-      const list = await fetch(`http://127.0.0.1:${at}/json`).then((r) => r.json(), () => [])
+      const list = await fetch(`http://127.0.0.1:${at}/json`).then(
+        (r) => r.json(),
+        () => [],
+      )
       url = list.find((t) => t.type === 'page' && t.url.endsWith('/web/index.html'))?.webSocketDebuggerUrl
     }
     if (!url) throw Error('アプリの画面が開きません')
@@ -105,7 +109,7 @@ export async function start(bundle, data) {
         const params = { expression, awaitPromise: true, returnByValue: true }
         socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params }))
       })
-    for (let i = 0; i < 50 && (await page("document.readyState + typeof studio")) !== 'completeobject'; i++)
+    for (let i = 0; i < 50 && (await page('document.readyState + typeof studio')) !== 'completeobject'; i++)
       await sleep(100)
     // SIGTERM lets the app quit normally, which is when a downloaded update is installed.
     const quit = () => (child.kill('SIGTERM'), gone)

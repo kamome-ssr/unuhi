@@ -1,8 +1,9 @@
 // Downloads what the public gets right now and compares it with the hash kept in this repository.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { unpack } from '../../scripts/publish.mjs'
 import { app, attempt, drop, follows, infoOf, ruleOf, run, sha, temp } from './kit.mjs'
 
 const repo = JSON.parse(readFileSync('package.json', 'utf8')).updates,
@@ -30,9 +31,8 @@ test('公開中の ZIP が、公証を受けたものと同じ', async () => {
   const data = await get(`${site}/download/v${version}/Unuhi-${version}-mac-arm64.zip`)
   assert.equal(sha(data), known[version])
   writeFileSync(join(dir, 'live.zip'), data)
-  run('ditto', ['-x', '-k', join(dir, 'live.zip'), dir])
-  assert.deepEqual(readdirSync(dir).sort(), ['Unuhi.app', 'live.zip'])
-  live = join(dir, 'Unuhi.app')
+  mkdirSync(join(dir, 'out'))
+  live = unpack(join(dir, 'live.zip'), join(dir, 'out'))
   assert.equal(infoOf(live).CFBundleShortVersionString, version)
 })
 test('macOS が、公証済みで改変のないアプリと判定する', () => {

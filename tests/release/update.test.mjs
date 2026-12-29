@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { pack } from '../../scripts/publish.mjs'
 import { app, clone, drop, follows, infoOf, ruleOf, run, setInfo, sha, sleep, start, temp } from './kit.mjs'
 
 const id = 'studio.unuhi.updatetest',
@@ -42,7 +43,7 @@ function make(name, version, { identity = developer, bundle = id } = {}) {
 function offer(bundle, version, change = {}) {
   const zip = join(feed, 'update.zip')
   drop(zip)
-  run('ditto', ['-c', '-k', '--zlibCompressionLevel', '1', '--keepParent', bundle, zip])
+  pack(bundle, zip, 1)
   const updateTo = {
     version,
     name: version,

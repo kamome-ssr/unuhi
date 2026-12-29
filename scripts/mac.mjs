@@ -21,7 +21,7 @@ import { packager } from '@electron/packager'
 import png2icons from 'png2icons'
 import sharp from 'sharp'
 import plist from 'plist'
-import { assets, check, feed, manifest, page, record, zipName } from './publish.mjs'
+import { assets, check, feed, manifest, pack as zipApp, page, record, zipName } from './publish.mjs'
 const cache = resolve('.build/cache'),
   stage = resolve('.build/app'),
   bin = resolve('engines')
@@ -191,7 +191,7 @@ if (notarize) await release(bundle)
 function pack(app, target, base) {
   const zip = join(target, zipName())
   rmSync(zip, { force: true })
-  run('ditto', ['-c', '-k', '--keepParent', app, zip])
+  zipApp(app, zip)
   writeFileSync(join(target, 'releases.json'), JSON.stringify(manifest(zip, base), null, 2))
   return zip
 }

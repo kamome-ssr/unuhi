@@ -4,7 +4,15 @@
 //   publish  makes the draft public, which is what installed copies look at
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
@@ -54,12 +62,40 @@ function recorded() {
   )
 }
 const read = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' })
+// Extended attributes would be stored as "._" files. Finder leaves some of them behind when it
+// unpacks the ZIP, which breaks the signature, so macOS refuses to open the app.
+export function pack(app, file, level = 6) {
+  const plain = ['--norsrc', '--noextattr', '--noqtn', '--noacl']
+  run('ditto', ['-c', '-k', ...plain, '--zlibCompressionLevel', String(level), '--keepParent', app, file])
+}
+// Unpacks like a double click in Finder. ditto is more forgiving and hides broken archives.
+export function unpack(file, folder) {
+  const names = read('zipinfo', ['-1', file]).trim().split('\n')
+  deepStrictEqual(
+    names.filter((n) => !n.startsWith('Unuhi.app/') || /(^|\/)(\._|\.DS_Store|__MACOSX)/.test(n)),
+    [],
+    'ZIP に余分なファイルがあります',
+  )
+  const copy = join(folder, 'download.zip'),
+    app = join(folder, 'Unuhi.app')
+  copyFileSync(file, copy)
+  const mark = '0083;' + Math.floor(Date.now() / 1000).toString(16) + ';Safari;'
+  run('xattr', ['-w', 'com.apple.quarantine', mark, copy])
+  execFileSync('open', ['-W', '-n', '-g', '-a', 'Archive Utility', copy], {
+    stdio: 'inherit',
+    timeout: 60000,
+  })
+  rmSync(copy, { force: true })
+  deepStrictEqual(
+    readdirSync(folder).filter((n) => n !== '.DS_Store'), // Made by Finder.
+    ['Unuhi.app'],
+  )
+  return app
+}
 export function check(file = zip, json = list) {
   const temp = mkdtempSync(join(tmpdir(), 'unuhi-check-'))
   try {
-    run('ditto', ['-x', '-k', file, temp])
-    deepStrictEqual(readdirSync(temp), ['Unuhi.app'])
-    const app = join(temp, 'Unuhi.app'),
+    const app = unpack(file, temp),
       info = plist.parse(readFileSync(join(app, 'Contents/Info.plist'), 'utf8')),
       inside = JSON.parse(readFileSync(join(app, 'Contents/Resources/app/package.json'), 'utf8'))
     run('codesign', ['--verify', '--deep', '--strict', app])
