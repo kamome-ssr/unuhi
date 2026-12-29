@@ -21,7 +21,7 @@ import { packager } from '@electron/packager'
 import png2icons from 'png2icons'
 import sharp from 'sharp'
 import plist from 'plist'
-import { assets, check, feed, manifest, page, zipName } from './publish.mjs'
+import { assets, check, feed, manifest, page, record, zipName } from './publish.mjs'
 const cache = resolve('.build/cache'),
   stage = resolve('.build/app'),
   bin = resolve('engines')
