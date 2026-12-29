@@ -48,7 +48,9 @@ test('公開した版のファイルが、ほかの版も含めて記録と同�
     })
     if (r.status === 404 && v !== version) continue // Recorded, but not public yet.
     assert.equal(r.status, 200, v)
-    const zip = (await r.json()).assets.find((a) => a.name.endsWith('.zip'))
+    const page = await r.json()
+    assert.equal(page.immutable, true, v + ' のファイルが差し替えできる状態です')
+    const zip = page.assets.find((a) => a.name.endsWith('.zip'))
     assert.equal(zip?.digest, 'sha256:' + hash, v)
   }
 })

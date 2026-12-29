@@ -17,7 +17,7 @@ Apple Silicon（M1 以降）の Mac と macOS 13.3 以降が必要です。Intel
 
 1. [Releases](https://github.com/kamome-ssr/unuhi/releases/latest) から `Unuhi-<version>-mac-arm64.zip` を入手して展開します。
 2. Unuhi.app を「アプリケーション」フォルダに移して開きます。
-3. 初めて字幕を作るときに、モデルをダウンロードします（標準の構成で約1.5 GB）。
+3. 初めて字幕を作るときに、モデルをダウンロードします（おすすめの「高精度」で約1.85 GB、「標準」で約1.47 GB）。
 
 画面の写真付きの手順は [かんたんガイド（PDF）](docs/unuhi-guide.pdf) に、詳しい使い方は [GUIDE.txt](GUIDE.txt) にあります。新しい版は、アプリの中から更新できます。
 
@@ -57,17 +57,32 @@ npm run mac:release  # 署名、公証、ステープル、検証、配布用 ZI
 
 ## 新しい版を公開する
 
-このリポジトリ（package.json の updates）の Releases に置きます。先に、その版のソースコードを main に push しておきます。
+このリポジトリ（package.json の updates）の Releases に置きます。
 
-1. `npm version patch --no-git-tag-version` で版を上げます。1.2.3 の形だけを使い、公開した番号は使い回しません。
-2. 型検査とテスト、`npm run mac:sign` と `npm run test:update` のあと、`npm run mac:release` で公証済みの ZIP と releases.json を作ります。ZIP のハッシュは checksums.json に記録されます。
-3. checksums.json をコミットして main に push し、`npm run mac:draft` で下書きに上げます。まだ誰にも見えません。変更点は GitHub の画面で書きます。
-4. `npm run mac:publish` で公開します。使っている人のアプリは releases/latest/download/releases.json を見て更新します。最後に `npm run test:live` で、公開されたファイルを確かめます。
+1. [CHANGELOG.md](CHANGELOG.md) の「## 次の版」に、使う人に向けた変更点を書きます。ソースコードの変更はコミットしておきます。
+2. `npm run release` を実行します。版上げ、テスト、署名と公証、配布物の検査、ガイドの撮り直し、コミットと push、GitHub の下書きまで進みます。まだ誰にも見えません。
+3. 表示された下書きとガイドを確かめ、`npm run mac:publish` で公開します。版の番号を入力するまで公開されません。公開後の確認も続けて行います。
 
-取り下げは `gh release edit v<version> -R <リポジトリ> --draft` です。更新済みの人は戻らないので、直した上の版を出します。
+準備ができているかだけを見るには `npm run release check` を使います。何も変更しません。
+
+途中で止まったら、表示された理由を直して `npm run release` をもう一度実行します。済んだ段階は飛ばします。下書きの文を直すときも、GitHub の画面ではなく CHANGELOG.md を直して実行し直します。毎回同じ文は scripts/notes.md にあります。
+
+版は 1.0.2 → 1.0.3 のように上がります。大きく上げるときは、先に `npm version minor --no-git-tag-version` を実行します。公開した番号は使い回しません。公開したファイルは差し替えられません。問題があったときは `gh release edit v<前の版> -R <リポジトリ> --latest` で前の版を最新に戻し、直した上の版を出します。更新済みの人は戻りません。
+
+公証は、証明書を持つ Mac だけで行います。署名の鍵を GitHub に置かないためです。GitHub Actions は鍵を持たず、ソースコードと公開中のファイルの検査だけを行います。
+
 bundle id、チームID、リポジトリ名、アプリ名を変えると、配布済みのアプリに更新が届かなくなります。
 
 公開せずに更新を試すには、`KOTO_UPDATE_TEST=<絶対パス> npm run mac:sign` を2つの版で実行します。そのフォルダを更新元にした試験版と、更新用の ZIP ができます。試験版は公証も公開もできません。ログは ~/Library/Caches/studio.unuhi.subtitles.ShipIt/ にあります。
+
+## かんたんガイドを直す
+
+docs/unuhi-guide.pdf は、文と赤い枠を書いた guide/pages.cjs と、guide/shots の画面写真から作ります。
+
+- 文だけを直すとき: guide/pages.cjs を直して `npm run guide` を実行し、PDF を確かめてコミットします。プロンプト例は docs/translate-prompt.md を直します。
+- 画面を撮り直すとき: `npm run release` が毎回行います。単独で試すには `npm run guide shoot` を使います。未公開の画面が写るので、公開までコミットしません。
+
+撮影は guide/shoot.mjs が、開発版のアプリを専用のデータで動かして行います。モデルは手元のものを読むだけで、ダウンロードや削除はしません。ボタンの名前や場所が変わって見つからないときは、対象の名前を表示して止まります。
 
 ## 混入を防ぐテスト
 
@@ -96,7 +111,7 @@ bundle id、チームID、リポジトリ名、アプリ名を変えると、配
 - src/media.ts は FFprobe、FFmpeg、whisper.cpp、翻訳処理を制御します。約3分ごとの区間で無音を判定し、16 kHz モノラル PCM を一時生成します。字幕の時刻を元動画の時間軸に戻しながら、処理済み区間を保存します。
 - src/subtitles.ts は時刻、重複検証、SRT / ASS、プレビューと焼き込みに共通の文字組みを担当します。
 - src/ui.ts と web/ が編集画面です。フレーム内の基準位置は百分率、各字幕の時刻はミリ秒の整数で保持します。
-- scripts/engines.sh は FFmpeg と whisper.cpp をソースからビルドします。scripts/mac.mjs はアプリの組み立て、署名、公証、配布用 ZIP の作成を行います。scripts/publish.mjs は配布物の検証と公開を行います。各エンジンは独立した実行ファイルです。バンドル内の licenses にライセンスと FFmpeg の再ビルド手順があります。
+- scripts/engines.sh は FFmpeg と whisper.cpp をソースからビルドします。scripts/mac.mjs はアプリの組み立て、署名、公証、配布用 ZIP の作成を行います。scripts/publish.mjs は配布物の検証と公開を行います。scripts/release.mjs はこれらを順に実行し、scripts/guide.mjs はかんたんガイドを作ります。各エンジンは独立した実行ファイルです。バンドル内の licenses にライセンスと FFmpeg の再ビルド手順があります。
 
 ## 開発用の差し替え
 
@@ -104,7 +119,7 @@ bundle id、チームID、リポジトリ名、アプリ名を変えると、配
 
 ## 確認範囲
 
-- 型検査と50件の自動テスト。字幕時刻、SRT往復、ASSの位置と特殊文字、縦長・横長、チャンク境界、無音、1,200件、ダウンロード再開、モデルの一覧と削除、単語帳と口調、フォルダの探索、まとめて処理の継続と停止、書き出し名の重複回避、外部のAIに渡す文章の作成と返答の照合を含みます。
+- 型検査と自動テスト。字幕時刻、SRT往復、ASSの位置と特殊文字、縦長・横長、チャンク境界、無音、1,200件、ダウンロード再開、モデルの一覧と削除、単語帳と口調、フォルダの探索、まとめて処理の継続と停止、書き出し名の重複回避、外部のAIに渡す文章の作成と返答の照合を含みます。
 - Linux 版の各エンジンと Electron で、英語のテスト音声から MP4・SRT・ASS までの出力を確認しました。60分の試験動画は 480×270、3 fps で、冒頭・3分付近・終了直前にのみ英語音声を含みます。1時間連続の会話や 4K の実時間性能は測っていません。
 - 1,200件の字幕読み込み、末尾の検索、編集、結合、取り消し、位置の保存と復元、中断後の再開を操作確認しました。
 

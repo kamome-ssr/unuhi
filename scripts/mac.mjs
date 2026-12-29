@@ -21,7 +21,7 @@ import { packager } from '@electron/packager'
 import png2icons from 'png2icons'
 import sharp from 'sharp'
 import plist from 'plist'
-import { assets, check, feed, manifest, pack as zipApp, page, record, zipName } from './publish.mjs'
+import { assets, calm, check, feed, manifest, pack as zipApp, page, record, zipName } from './publish.mjs'
 const cache = resolve('.build/cache'),
   stage = resolve('.build/app'),
   bin = resolve('engines')
@@ -39,6 +39,7 @@ const file = (a, b, v) => {
 const args = process.argv.slice(2)
 for (const a of args) if (!['--sign', '--notarize'].includes(a)) throw Error('不明な引数: ' + a)
 const notarize = args.includes('--notarize')
+calm()
 // Builds a copy that updates from a local folder. It can never be notarized or published.
 const trial = process.env.KOTO_UPDATE_TEST
 if (trial && (notarize || !args.includes('--sign') || !trial.startsWith('/')))
