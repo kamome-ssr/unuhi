@@ -15,8 +15,8 @@ import {
   readSync,
   closeSync,
 } from 'node:fs'
-import { zstdDecompressSync } from 'node:zlib'
 import { resolve, join } from 'node:path'
+import { FuseV1Options, FuseVersion, flipFuses } from '@electron/fuses'
 import { packager } from '@electron/packager'
 import png2icons from 'png2icons'
 import sharp from 'sharp'
@@ -57,20 +57,11 @@ async function get(n, url, digest) {
   }
   return f
 }
-const ff = await get(
-  'ffmpeg.tgz',
-  'https://registry.npmjs.org/@deepailab/ffmpeg-darwin-arm64/-/ffmpeg-darwin-arm64-9.1.0.tgz',
-  'c7b67bc94a8dd75e8da8c319428f53b20555afdb7ee7ab0ae02644c5eb1507e1',
-)
-const wh = await get(
-  'whisper.tgz',
-  'https://registry.npmjs.org/@deepailab/whisper-cpp-darwin-arm64/-/whisper-cpp-darwin-arm64-1.9.6.tgz',
-  'c1a912b5111ca88bf4b834c7d85029fc8cf49249be01d5611c01f42960029f9c',
-)
+// The official build. ffmpeg and whisper-cli are compiled here instead, by engines.sh.
 const ll = await get(
-  'llama.tgz',
-  'https://registry.npmjs.org/@cherrystudio/llama-server-darwin-arm64/-/llama-server-darwin-arm64-0.0.12892.tgz',
-  'feeb8c54f5b2c426af8f5331cab6f8aea164e61e39b8746fe8cf8db2afd15a11',
+  'llama-b12892.tar.gz',
+  'https://github.com/ggml-org/llama.cpp/releases/download/b12892/llama-b12892-bin-macos-arm64.tar.gz',
+  '63150deeaadf8f185c0d341cc461b4c87cab6093afdc17b4ee7963724cdd6f8a',
 )
 const el = 'electron-v45.8.2-darwin-arm64.zip'
 await get(
@@ -84,21 +75,24 @@ function extract(n, path) {
   run('tar', ['-xzf', path, '--strip-components=1', '-C', target])
   return target
 }
-const F = extract('ffmpeg', ff),
-  W = extract('whisper', wh),
-  L = extract('llama', ll)
-writeFileSync(
-  join(F, 'bin.tar'),
-  zstdDecompressSync(readFileSync(join(F, 'ffmpeg-9.1.0-darwin-arm64.tar.zst'))),
-)
-run('tar', ['-xf', join(F, 'bin.tar'), '-C', F])
-run('tar', ['-xzf', join(W, 'whisper-cpp-b5907-darwin-arm64.tar.gz'), '-C', W])
+const L = extract('llama', ll),
+  F = resolve('.build/engines/out')
+// A release never reuses programs from an earlier run.
+const recipe = ['engines.sh', 'engines.txt'].every((f) => {
+  const used = join(F, 'licenses', f)
+  return existsSync(used) && readFileSync(used).equals(readFileSync(join('scripts', f)))
+})
+if (notarize || !recipe) {
+  console.log('公式のソースから FFmpeg と whisper.cpp をビルドします。数分かかります。')
+  run('scripts/engines.sh', [])
+}
 file(F, bin, 'ffmpeg')
 file(F, bin, 'ffprobe')
-file(W, bin, 'whisper-cli')
+file(F, bin, 'whisper-cli')
 dir(join(bin, 'llama'))
 for (const f of readdirSync(L))
-  if (f.endsWith('.dylib') || f === 'llama-server') file(L, join(bin, 'llama'), f)
+  if (/^(?:llama-server|lib[\w-]+\.1\.dylib|libllama-server-impl\.dylib)$/.test(f))
+    file(L, join(bin, 'llama'), f)
 const icon = resolve('.build/Unuhi.icns')
 const png = await sharp('assets/mark.svg', { density: 256 })
   .resize(844, 844)
@@ -109,15 +103,8 @@ writeFileSync(icon, png2icons.createICNS(png, png2icons.BICUBIC, 0))
 for (const f of ['dist', 'web', 'assets', 'licenses']) cpSync(f, join(stage, f), { recursive: true })
 const legal = join(stage, 'licenses')
 copy('LICENSE', join(legal, 'Unuhi-LICENSE.txt'))
-for (const f of ['NOTICE.txt', 'LICENSE.txt', 'BUILD-INFO.txt', 'build-ffmpeg-darwin.sh'])
-  copy(join(F, f), join(legal, 'FFmpeg-' + f))
-for (const [n, d] of [
-  ['whisper.cpp', W],
-  ['llama.cpp', L],
-])
-  copy(join(d, 'LICENSE'), join(legal, n + '-LICENSE.txt'))
-copy(join(W, 'NOTICE'), join(legal, 'whisper.cpp-NOTICE.txt'))
-copy(join(L, 'README.md'), join(legal, 'llama.cpp-README.md'))
+for (const f of readdirSync(join(F, 'licenses'))) copy(join(F, 'licenses', f), join(legal, f))
+copy(join(L, 'LICENSE'), join(legal, 'llama.cpp-LICENSE.txt'))
 const { name, version, productName, main, description } = JSON.parse(readFileSync('package.json', 'utf8'))
 // Squirrel compares versions as text, so only plain X.Y.Z numbers are safe.
 if (!/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(version)) throw Error('版番号は 1.2.3 の形にしてください')
@@ -157,6 +144,21 @@ for (const key of Object.keys(data))
   if (key === 'ElectronAsarIntegrity' || key === 'NSAppTransportSecurity' || key.endsWith('UsageDescription'))
     delete data[key]
 writeFileSync(info, plist.build(data))
+// Other programs must not be able to run their own code under this app's name and permissions.
+// A new Electron version that adds a switch fails here until someone decides on it.
+await flipFuses(join(bundle, 'Contents/MacOS/Unuhi'), {
+  version: FuseVersion.V1,
+  strictlyRequireAllFuses: true,
+  [FuseV1Options.RunAsNode]: false,
+  [FuseV1Options.EnableCookieEncryption]: false,
+  [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+  [FuseV1Options.EnableNodeCliInspectArguments]: false,
+  [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: false,
+  [FuseV1Options.OnlyLoadAppFromAsar]: false,
+  [FuseV1Options.LoadBrowserProcessSpecificV8Snapshot]: false,
+  [FuseV1Options.GrantFileProtocolExtraPrivileges]: true,
+  [FuseV1Options.WasmTrapHandlers]: true,
+})
 if (process.platform === 'darwin') {
   const entitlements = resolve('scripts/entitlements.mac.plist')
   for (const p of signingTargets(bundle))
@@ -274,5 +276,6 @@ async function release(app) {
   const zip = pack(app, work, assets)
   check(zip, join(work, 'releases.json'))
   for (const f of [zipName(), 'releases.json']) copy(join(work, f), resolve('release', f))
+  record(zip)
   console.log(resolve('release', zipName()))
 }

@@ -34,7 +34,7 @@ npm test
 npm run mac
 ```
 
-macOS 上では最後のコマンドが Apple Silicon 用のエンジンと Electron を取得し、SHA-256 で照合してから release/Unuhi-darwin-arm64/Unuhi.app を作成します。`npm run mac` は手元での確認用で、アドホック署名を使います。macOS の codesign が必要です。ビルド後は npm start でも開発用に起動できます。
+macOS 上では最後のコマンドが、FFmpeg と whisper.cpp を公式のソースからビルドし、llama.cpp と Electron の公式の配布物を取得します。どれも SHA-256 で照合します。初回は数分かかり、Xcode のコマンドラインツール、python3、pkg-config が必要です。そのあと release/Unuhi-darwin-arm64/Unuhi.app を作成します。`npm run mac` は手元での確認用で、アドホック署名を使います。macOS の codesign が必要です。ビルド後は npm start でも開発用に起動できます。
 
 Linux で試用バンドルを作成する場合は rcodesign 0.29.0 を使い、実行ファイルの場所を RCODESIGN に設定してください。scripts/check-bundle.mjs は、アプリ付属ファイル、リンク、Mach-O のアーキテクチャ、コードページとリソースのハッシュを確認します。2つ目の引数にチームIDを渡すと、すべての Mach-O について、アドホック署名でないこと、Hardened Runtime、チームIDの一致も確認します。証明書チェーンや公証を判定する機能はありません。
 
@@ -60,14 +60,27 @@ npm run mac:release  # 署名、公証、ステープル、検証、配布用 ZI
 このリポジトリ（package.json の updates）の Releases に置きます。先に、その版のソースコードを main に push しておきます。
 
 1. `npm version patch --no-git-tag-version` で版を上げます。1.2.3 の形だけを使い、公開した番号は使い回しません。
-2. 型検査とテストのあと、`npm run mac:release` で公証済みの ZIP と releases.json を作ります。
-3. `npm run mac:draft` で下書きに上げます。まだ誰にも見えません。変更点は GitHub の画面で書きます。
-4. `npm run mac:publish` で公開します。使っている人のアプリは releases/latest/download/releases.json を見て更新します。
+2. 型検査とテスト、`npm run mac:sign` と `npm run test:update` のあと、`npm run mac:release` で公証済みの ZIP と releases.json を作ります。ZIP のハッシュは checksums.json に記録されます。
+3. checksums.json をコミットして main に push し、`npm run mac:draft` で下書きに上げます。まだ誰にも見えません。変更点は GitHub の画面で書きます。
+4. `npm run mac:publish` で公開します。使っている人のアプリは releases/latest/download/releases.json を見て更新します。最後に `npm run test:live` で、公開されたファイルを確かめます。
 
 取り下げは `gh release edit v<version> -R <リポジトリ> --draft` です。更新済みの人は戻らないので、直した上の版を出します。
 bundle id、チームID、リポジトリ名、アプリ名を変えると、配布済みのアプリに更新が届かなくなります。
 
 公開せずに更新を試すには、`KOTO_UPDATE_TEST=<絶対パス> npm run mac:sign` を2つの版で実行します。そのフォルダを更新元にした試験版と、更新用の ZIP ができます。試験版は公証も公開もできません。ログは ~/Library/Caches/studio.unuhi.subtitles.ShipIt/ にあります。
+
+## 混入を防ぐテスト
+
+| コマンド | 確かめること |
+| --- | --- |
+| `npm test` | 通信先、ビルドに使う部品の出どころとハッシュ、画面の隔離、細工した動画と字幕、改ざんされたモデル |
+| `npm run test:app` | 署名と権限、中身がソースコードと一致すること、同梱のプログラムが公式のものと一致すること、書き換えの検出。`mac:release`、`mac:draft`、`mac:publish` でも必ず実行します |
+| `npm run test:update` | 本物の更新だけが入り、別の署名、書き換え、別のアプリ、案内と違うファイルが入らないこと。証明書が必要です |
+| `npm run test:live` | 公開中の ZIP が checksums.json の記録と同じで、公証済みであること |
+
+`npm test` と `npm run test:live` は GitHub Actions でも毎日実行します。証明書を持つ Mac そのものが乗っ取られた場合は、これらのテストでは防げません。
+
+ダウンロードした ZIP は `shasum -a 256 <ZIP>` の結果を [checksums.json](checksums.json) と比べて確かめられます。
 
 ## 配布前に確認すること
 
@@ -83,7 +96,7 @@ bundle id、チームID、リポジトリ名、アプリ名を変えると、配
 - src/media.ts は FFprobe、FFmpeg、whisper.cpp、翻訳処理を制御します。約3分ごとの区間で無音を判定し、16 kHz モノラル PCM を一時生成します。字幕の時刻を元動画の時間軸に戻しながら、処理済み区間を保存します。
 - src/subtitles.ts は時刻、重複検証、SRT / ASS、プレビューと焼き込みに共通の文字組みを担当します。
 - src/ui.ts と web/ が編集画面です。フレーム内の基準位置は百分率、各字幕の時刻はミリ秒の整数で保持します。
-- scripts/mac.mjs は配布用エンジンの取得、アプリの組み立て、署名、公証、配布用 ZIP の作成を行います。scripts/publish.mjs は配布物の検証と公開を行います。各エンジンは独立した実行ファイルです。バンドル内の licenses にライセンスと FFmpeg の再ビルド手順があります。
+- scripts/engines.sh は FFmpeg と whisper.cpp をソースからビルドします。scripts/mac.mjs はアプリの組み立て、署名、公証、配布用 ZIP の作成を行います。scripts/publish.mjs は配布物の検証と公開を行います。各エンジンは独立した実行ファイルです。バンドル内の licenses にライセンスと FFmpeg の再ビルド手順があります。
 
 ## 開発用の差し替え
 
@@ -91,7 +104,7 @@ bundle id、チームID、リポジトリ名、アプリ名を変えると、配
 
 ## 確認範囲
 
-- 型検査と43件の自動テスト。字幕時刻、SRT往復、ASSの位置と特殊文字、縦長・横長、チャンク境界、無音、1,200件、ダウンロード再開、モデルの一覧と削除、単語帳と口調、フォルダの探索、まとめて処理の継続と停止、書き出し名の重複回避、外部のAIに渡す文章の作成と返答の照合を含みます。
+- 型検査と50件の自動テスト。字幕時刻、SRT往復、ASSの位置と特殊文字、縦長・横長、チャンク境界、無音、1,200件、ダウンロード再開、モデルの一覧と削除、単語帳と口調、フォルダの探索、まとめて処理の継続と停止、書き出し名の重複回避、外部のAIに渡す文章の作成と返答の照合を含みます。
 - Linux 版の各エンジンと Electron で、英語のテスト音声から MP4・SRT・ASS までの出力を確認しました。60分の試験動画は 480×270、3 fps で、冒頭・3分付近・終了直前にのみ英語音声を含みます。1時間連続の会話や 4K の実時間性能は測っていません。
 - 1,200件の字幕読み込み、末尾の検索、編集、結合、取り消し、位置の保存と復元、中断後の再開を操作確認しました。
 

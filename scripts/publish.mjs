@@ -4,7 +4,7 @@
 //   publish  makes the draft public, which is what installed copies look at
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
@@ -40,6 +40,19 @@ export const manifest = (file, base) => ({
   ],
 })
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: 'inherit' })
+// The hash of every released ZIP, kept in the source code. tests/release/live.test.mjs compares
+// the public file with it, so a file that was swapped on GitHub is noticed.
+export function record(file) {
+  const known = JSON.parse(readFileSync('checksums.json', 'utf8'))
+  writeFileSync('checksums.json', JSON.stringify({ ...known, [version]: sha(file) }, null, 2) + '\n')
+}
+function recorded() {
+  equal(
+    JSON.parse(readFileSync('checksums.json', 'utf8'))[version],
+    sha(zip),
+    'checksums.json と ZIP が違います',
+  )
+}
 const read = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' })
 export function check(file = zip, json = list) {
   const temp = mkdtempSync(join(tmpdir(), 'unuhi-check-'))
@@ -59,6 +72,10 @@ export function check(file = zip, json = list) {
     const team = gate.stderr.match(/\(([A-Z0-9]{10})\)/)?.[1]
     ok(team, 'チームIDを確認できません')
     run(process.execPath, ['scripts/check-bundle.mjs', app, team])
+    execFileSync(process.execPath, ['--test', 'tests/release/app.test.mjs'], {
+      stdio: 'inherit',
+      env: { ...process.env, UNUHI_APP: app },
+    })
     equal(info.CFBundleIdentifier, 'studio.unuhi.subtitles')
     equal(info.CFBundleShortVersionString, version)
     deepStrictEqual([inside.version, inside.feed, inside.page], [version, feed, page])
@@ -90,6 +107,7 @@ function compare() {
 }
 function draft() {
   check()
+  recorded()
   const live = JSON.parse(read('gh', ['release', 'list', '-R', repo, '--json', 'tagName,isLatest'])).find(
     (r) => r.isLatest,
   )
@@ -102,6 +120,10 @@ function draft() {
 }
 async function publish() {
   check()
+  recorded()
+  equal(read('git', ['status', '--porcelain']), '', '変更をコミットしてから公開してください')
+  const pushed = read('git', ['ls-remote', site + '.git', 'refs/heads/main']).split(/\s/)[0]
+  equal(pushed, read('git', ['rev-parse', 'HEAD']).trim(), 'main を push してから公開してください')
   const r = release()
   ok(r?.isDraft, tag + ' の下書きがありません')
   compare()

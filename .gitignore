@@ -1,8 +1,8 @@
 node_modules/
 dist/
 build-tests/
-engines/
-release/
+/engines/
+/release/
 .build/
 .DS_Store
 *.log

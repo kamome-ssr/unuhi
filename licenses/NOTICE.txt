@@ -10,10 +10,12 @@ https://lucide.dev
 https://github.com/google/fonts/tree/main/ofl/bizudgothic
 
 The independent command-line tools included in the Mac application are
-FFmpeg and ffprobe 9.1 (LGPL-3.0-or-later), whisper.cpp b5907 (MIT),
+FFmpeg and ffprobe 9.1 (LGPL-3.0-or-later), whisper.cpp 1.9.6 (MIT),
 and llama.cpp b12892 (MIT). See the notices, build recipe and licenses
 in this directory in the packaged app. FFmpeg is built without GPL or
-non-free components. It uses Apple VideoToolbox for H.264 encoding.
+non-free components, statically linked with FreeType, HarfBuzz, FriBidi
+(LGPL-2.1-or-later) and libass. engines.sh in this directory downloads the
+official sources and rebuilds or relinks these programs. FFmpeg uses Apple VideoToolbox for H.264 encoding.
 Portions of this software are copyright © The FreeType Project
 (www.freetype.org). All rights reserved.
 https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
